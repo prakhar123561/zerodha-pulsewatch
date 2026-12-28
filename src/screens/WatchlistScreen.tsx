@@ -1,0 +1,256 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlashList } from '@shopify/flash-list';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { EmptyState } from '../components/EmptyState';
+import { PriceRow } from '../components/PriceRow';
+import { INSTRUMENTS, type Instrument } from '../data/instruments';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
+import { noResultsMessage, searchInstruments } from '../domain/search';
+import type { WatchlistStackParams } from '../navigation/WatchlistStack';
+import { useWatchlist } from '../state/watchlistStore';
+import { refreshTicks } from '../ticks/startMarket';
+
+const BY_SYMBOL = new Map<string, Instrument>(INSTRUMENTS.map((i) => [i.symbol, i] as const));
+
+export function WatchlistScreen({
+  navigation,
+}: NativeStackScreenProps<WatchlistStackParams, 'Watchlist'>) {
+  const insets = useSafeAreaInsets();
+  const symbols = useWatchlist((s) => s.symbols);
+  const pendingUndo = useWatchlist((s) => s.pendingUndo);
+  const load = useWatchlist((s) => s.load);
+  const add = useWatchlist((s) => s.add);
+  const remove = useWatchlist((s) => s.remove);
+  const undoRemove = useWatchlist((s) => s.undoRemove);
+
+  const [query, setQuery] = useState('');
+  const searchRef = useRef<TextInput>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const debounced = useDebouncedValue(query, 250); // AC-1.1: 250 ms debounce
+
+  const searching = query.trim() !== '';
+  const results = useMemo(() => searchInstruments(INSTRUMENTS, debounced), [debounced]);
+  const watched = useMemo(() => new Set(symbols), [symbols]);
+
+  useEffect(() => {
+    load().catch(() => {
+      // Sunday: show "Couldn't load saved data".
+    });
+  }, [load]);
+
+  const items = useMemo(
+    () => symbols.map((s) => BY_SYMBOL.get(s)).filter((i): i is Instrument => i !== undefined),
+    [symbols],
+  );
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    refreshTicks();
+    setRefreshing(false);
+  }, []);
+
+  const onAdd = useCallback(
+    async (symbol: string) => {
+      const error = await add(symbol);
+      setNotice(error);
+    },
+    [add],
+  );
+
+  return (
+    <View style={[styles.screen, { paddingTop: insets.top }]}>
+      <View style={styles.header}>
+        <Text style={styles.title}>PulseWatch</Text>
+        <Text style={styles.simulated}>SIMULATED</Text>
+      </View>
+
+      <View style={styles.searchBox}>
+        <TextInput
+          ref={searchRef}
+          value={query}
+          onChangeText={(t) => {
+            setQuery(t);
+            setNotice(null);
+          }}
+          placeholder="Search symbol or name"
+          placeholderTextColor="#888"
+          autoCorrect={false}
+          returnKeyType="search"
+          clearButtonMode="while-editing"
+          style={styles.input}
+          accessibilityLabel="Search instruments"
+        />
+      </View>
+
+      {notice ? (
+        <Text style={styles.notice} accessibilityLiveRegion="polite">
+          {notice}
+        </Text>
+      ) : null}
+
+      {searching ? (
+        <FlatList
+          data={results}
+          keyExtractor={(i) => i.symbol}
+          keyboardShouldPersistTaps="handled"
+          ListEmptyComponent={
+            debounced.trim() !== '' ? (
+              <Text style={styles.empty}>{noResultsMessage(debounced)}</Text>
+            ) : undefined
+          }
+          renderItem={({ item }) => (
+            <SearchRow instrument={item} watched={watched.has(item.symbol)} onAdd={onAdd} />
+          )}
+        />
+      ) : (
+        <FlashList
+          data={items}
+          keyExtractor={(i) => i.symbol}
+          keyboardShouldPersistTaps="handled"
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+          ListEmptyComponent={
+            <EmptyState
+              message="Your watchlist is empty."
+              actionLabel="Search stocks"
+              onAction={() => searchRef.current?.focus()}
+            />
+          }
+          renderItem={({ item }) => (
+            <Pressable
+              onPress={() => navigation.navigate('Detail', { symbol: item.symbol })}
+              onLongPress={() => remove(item.symbol)}
+              delayLongPress={500}
+              accessibilityActions={[{ name: 'remove', label: `Remove ${item.symbol}` }]}
+              onAccessibilityAction={(e) => {
+                if (e.nativeEvent.actionName === 'remove') remove(item.symbol);
+              }}
+            >
+              <PriceRow symbol={item.symbol} name={item.name} />
+            </Pressable>
+          )}
+        />
+      )}
+
+      {pendingUndo ? (
+        <View style={styles.snackbar} accessibilityLiveRegion="polite">
+          <Text style={styles.snackText}>{pendingUndo} removed</Text>
+          <Pressable onPress={undoRemove} accessibilityRole="button" style={styles.undo}>
+            <Text style={styles.undoText}>Undo</Text>
+          </Pressable>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function SearchRow({
+  instrument,
+  watched,
+  onAdd,
+}: {
+  instrument: Instrument;
+  watched: boolean;
+  onAdd: (symbol: string) => void;
+}) {
+  return (
+    <View style={styles.searchRow}>
+      <View style={styles.searchText}>
+        <Text style={styles.symbol}>{instrument.symbol}</Text>
+        <Text style={styles.name}>{instrument.name}</Text>
+      </View>
+      {watched ? (
+        <Text style={styles.added}>In watchlist</Text>
+      ) : (
+        <Pressable
+          onPress={() => onAdd(instrument.symbol)}
+          accessibilityRole="button"
+          accessibilityLabel={`Add ${instrument.symbol} to watchlist`}
+          style={styles.addButton}
+        >
+          <Text style={styles.addText}>Add</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: '#FFFFFF' },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  title: { fontSize: 20, fontWeight: '700' },
+  simulated: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#8A6D00',
+    backgroundColor: '#FFF4CC',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 4,
+  },
+  searchBox: { paddingHorizontal: 16, paddingBottom: 8 },
+  input: {
+    minHeight: 48,
+    borderWidth: 1,
+    borderColor: '#CFD8DC',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    fontSize: 16,
+    color: '#111',
+  },
+  notice: { color: '#C62828', paddingHorizontal: 16, paddingBottom: 8 },
+  empty: { textAlign: 'center', color: '#666', marginTop: 48, paddingHorizontal: 16 },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 56,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  searchText: { flex: 1 },
+  symbol: { fontSize: 16, fontWeight: '600', color: '#111' },
+  name: { fontSize: 12, color: '#666' },
+  added: { color: '#666', fontSize: 13 },
+  addButton: {
+    minHeight: 48,
+    minWidth: 64,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: 8,
+    backgroundColor: '#E0F2F1',
+    paddingHorizontal: 12,
+  },
+  addText: { color: '#00695C', fontWeight: '700' },
+  snackbar: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    bottom: 24,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#263238',
+    borderRadius: 8,
+    paddingLeft: 16,
+    paddingRight: 4,
+    minHeight: 48,
+  },
+  snackText: { color: '#FFFFFF', fontSize: 14 },
+  undo: {
+    minHeight: 48,
+    minWidth: 48,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+  },
+  undoText: { color: '#80CBC4', fontWeight: '700' },
+});
