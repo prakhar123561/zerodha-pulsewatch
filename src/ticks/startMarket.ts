@@ -14,6 +14,11 @@ export function refreshTicks(): void {
   activeEngine?.tickNow();
 }
 
+// Long-pressing the SIMULATED label switches between 2-second and 250 ms ticks.
+export function setStressMode(on: boolean): void {
+  activeEngine?.setStress(on);
+}
+
 // Starts the simulator. It continues from the last saved prices (AC-6.1), feeds each
 // batch to the store and the alert checks, and pauses in the background (AC-2.5, E10).
 // Returns a cleanup function.

@@ -19,7 +19,7 @@ import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { noResultsMessage, searchInstruments } from '../domain/search';
 import type { WatchlistStackParams } from '../navigation/WatchlistStack';
 import { useWatchlist } from '../state/watchlistStore';
-import { refreshTicks } from '../ticks/startMarket';
+import { refreshTicks, setStressMode } from '../ticks/startMarket';
 
 const BY_SYMBOL = new Map<string, Instrument>(INSTRUMENTS.map((i) => [i.symbol, i] as const));
 
@@ -42,6 +42,7 @@ export function WatchlistScreen({
   const [query, setQuery] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [stress, setStress] = useState(false);
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
   const searchRef = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -113,7 +114,19 @@ export function WatchlistScreen({
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <View style={styles.header}>
         <Text style={styles.title}>PulseWatch</Text>
-        <Text style={styles.simulated}>SIMULATED</Text>
+        <Pressable
+          onLongPress={() => {
+            const next = !stress;
+            setStress(next);
+            setStressMode(next);
+          }}
+          delayLongPress={500}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: stress }}
+          accessibilityLabel="Stress mode, long press to toggle"
+        >
+          <Text style={styles.simulated}>{stress ? 'SIMULATED · STRESS' : 'SIMULATED'}</Text>
+        </Pressable>
       </View>
 
       <ScrollView
