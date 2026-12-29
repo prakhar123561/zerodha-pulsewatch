@@ -48,5 +48,6 @@ Scores below use the PRD rubric (section 7). Fill in the **Score** column only a
 ## Gaps and notes
 
 - Bonus items (v1.1.0): chart scrubbing (+3) and multiple watchlists (+2). Total bonus: +5.
+- Release: https://github.com/prakhar123561/zerodha-pulsewatch/releases/tag/v1.1.0
 - Known limitations are listed in the README, including E12 (missed crossings within a tick gap) and the simulated prices.
 - Anything I couldn't check on a device is marked above, rather than counted as a pass.

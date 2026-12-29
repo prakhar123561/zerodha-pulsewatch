@@ -95,6 +95,10 @@ The tests cover P1–P10 and the validation and valuation rules. The UI was test
 - **Chart scrubbing:** drag sideways across any chart to see the price and time at that point.
 - **Multiple watchlists:** create up to 10 named lists and switch between them. Your existing watchlist is kept.
 
+## Release
+
+Download the APK: https://github.com/prakhar123561/zerodha-pulsewatch/releases/tag/v1.1.0
+
 ## Tests
 
 `npx jest` runs 32 tests in 6 suites. They cover P1–P10, validation, valuation, scrubbing, and watchlist names.
