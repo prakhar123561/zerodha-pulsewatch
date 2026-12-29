@@ -111,3 +111,10 @@ Download the APK: https://github.com/prakhar123561/zerodha-pulsewatch/releases/t
 - **Trades execute at the last simulated price.** There is no slippage or bid/ask spread.
 - **Background notifications** are not implemented. Alerts work only while the app is open.
 - **Tested on Android only.**
+
+## Screenshots
+
+![Watchlist](docs/screenshots/watchlist.jpeg)
+![1D chart](docs/screenshots/chart-1d.jpeg)
+![Order error](docs/screenshots/order-error.jpeg)
+![Portfolio](docs/screenshots/portfolio.jpeg)
