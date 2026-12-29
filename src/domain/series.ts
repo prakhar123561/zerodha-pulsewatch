@@ -77,3 +77,19 @@ export function isUpRange(points: Paise[]): boolean {
 export function clearSeriesCache(): void {
   cache.clear();
 }
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const STEP_MINUTES: Record<Range, number> = { '1D': 5, '1W': 15, '1M': 1440 };
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+// Time label for a point, counting back from "now" at the last point.
+// 1D: "14:35". 1W: "29 Dec 14:35". 1M: "29 Dec".
+// 1D is approximate once live ticks (every 2 seconds) are added, since the spacing differs.
+export function pointTimeLabel(range: Range, index: number, count: number, nowMs: number): string {
+  const t = new Date(nowMs - (count - 1 - index) * STEP_MINUTES[range] * 60_000);
+  const day = `${t.getDate()} ${MONTHS[t.getMonth()]}`;
+  const time = `${pad2(t.getHours())}:${pad2(t.getMinutes())}`;
+  if (range === '1D') return time;
+  if (range === '1W') return `${day} ${time}`;
+  return day;
+}

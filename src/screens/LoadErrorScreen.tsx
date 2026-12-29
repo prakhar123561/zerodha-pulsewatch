@@ -20,7 +20,7 @@ export function LoadErrorScreen({ onRetry, onReset, resetError }: Props) {
 
   return (
     <View style={styles.screen}>
-      <Text style={styles.title}>Couldn't load saved data</Text>
+      <Text style={styles.title}>Couldn&apos;t load saved data</Text>
       <Text style={styles.body}>
         Your saved watchlist, trades and alerts could not be read. Try again, or reset the app to
         start fresh.

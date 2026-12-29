@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -29,27 +29,15 @@ export function OrderSheet({ symbol, visible, onClose }: Props) {
   const [done, setDone] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Start fresh each time the sheet opens.
-  useEffect(() => {
-    if (visible) {
-      setSide('BUY');
-      setQtyText('');
-      setError(null);
-      setDone(null);
-    }
-  }, [visible]);
-
   // Sell is only available when the user holds shares (E4).
-  useEffect(() => {
-    if (held === 0) setSide('BUY');
-  }, [held]);
+  const selectedSide: Side = held === 0 ? 'BUY' : side;
 
   const parsed = parseQuantity(qtyText);
   const orderError =
     parsed.ok && ltp !== undefined
       ? validateOrder({
           symbol,
-          side,
+          side: selectedSide,
           qty: parsed.qty,
           pricePaise: ltp,
           cashPaise: cash,
@@ -82,13 +70,13 @@ export function OrderSheet({ symbol, visible, onClose }: Props) {
       const db = await getDb();
       await executeTrade(db, {
         symbol,
-        side,
+        side: selectedSide,
         qty: parsed.qty,
         pricePaise: price,
         isIndex: false,
       });
       await usePortfolio.getState().refresh();
-      setDone(`${side === 'BUY' ? 'Bought' : 'Sold'} ${parsed.qty} ${symbol} at ${formatINR(price)}`);
+      setDone(`${selectedSide === 'BUY' ? 'Bought' : 'Sold'} ${parsed.qty} ${symbol} at ${formatINR(price)}`);
       setQtyText('');
     } catch (e) {
       setError(
@@ -108,10 +96,10 @@ export function OrderSheet({ symbol, visible, onClose }: Props) {
           <Text style={styles.title}>{symbol}</Text>
 
           <View style={styles.sideRow}>
-            <SideButton label="Buy" selected={side === 'BUY'} onPress={() => setSide('BUY')} />
+            <SideButton label="Buy" selected={selectedSide === 'BUY'} onPress={() => setSide('BUY')} />
             <SideButton
               label="Sell"
-              selected={side === 'SELL'}
+              selected={selectedSide === 'SELL'}
               disabled={held === 0}
               onPress={() => setSide('SELL')}
             />
@@ -157,7 +145,7 @@ export function OrderSheet({ symbol, visible, onClose }: Props) {
             accessibilityRole="button"
             style={[
               styles.confirm,
-              side === 'SELL' ? styles.confirmSell : styles.confirmBuy,
+              selectedSide === 'SELL' ? styles.confirmSell : styles.confirmBuy,
               !canSubmit && styles.disabled,
             ]}
           >
@@ -165,7 +153,7 @@ export function OrderSheet({ symbol, visible, onClose }: Props) {
               <ActivityIndicator color="#FFFFFF" />
             ) : (
               <Text style={styles.confirmText}>
-                {side === 'BUY' ? 'Confirm buy' : 'Confirm sell'}
+                {selectedSide === 'BUY' ? 'Confirm buy' : 'Confirm sell'}
               </Text>
             )}
           </Pressable>

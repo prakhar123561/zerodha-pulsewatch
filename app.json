@@ -24,6 +24,11 @@
     },
     "plugins": [
       "expo-sqlite"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "7eb18d05-d74e-47ce-88e9-f4af1490612a"
+      }
+    }
   }
 }

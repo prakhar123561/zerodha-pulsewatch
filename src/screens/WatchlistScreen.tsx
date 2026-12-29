@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  Alert,
+  FlatList,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,33 +27,40 @@ export function WatchlistScreen({
   navigation,
 }: NativeStackScreenProps<WatchlistStackParams, 'Watchlist'>) {
   const insets = useSafeAreaInsets();
+  const lists = useWatchlist((s) => s.lists);
+  const activeListId = useWatchlist((s) => s.activeListId);
   const symbols = useWatchlist((s) => s.symbols);
   const pendingUndo = useWatchlist((s) => s.pendingUndo);
   const load = useWatchlist((s) => s.load);
+  const switchList = useWatchlist((s) => s.switchList);
+  const createList = useWatchlist((s) => s.createList);
+  const deleteList = useWatchlist((s) => s.deleteList);
   const add = useWatchlist((s) => s.add);
   const remove = useWatchlist((s) => s.remove);
   const undoRemove = useWatchlist((s) => s.undoRemove);
 
   const [query, setQuery] = useState('');
-  const searchRef = useRef<TextInput>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [newName, setNewName] = useState('');
+  const searchRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const debounced = useDebouncedValue(query, 250); // AC-1.1: 250 ms debounce
 
   const searching = query.trim() !== '';
   const results = useMemo(() => searchInstruments(INSTRUMENTS, debounced), [debounced]);
   const watched = useMemo(() => new Set(symbols), [symbols]);
+  const items = useMemo(
+    () => symbols.map((s) => BY_SYMBOL.get(s)).filter((i): i is Instrument => i !== undefined),
+    [symbols],
+  );
+  const activeName = lists.find((l) => l.id === activeListId)?.name ?? 'Watchlist';
 
   useEffect(() => {
     load().catch(() => {
       // Sunday: show "Couldn't load saved data".
     });
   }, [load]);
-
-  const items = useMemo(
-    () => symbols.map((s) => BY_SYMBOL.get(s)).filter((i): i is Instrument => i !== undefined),
-    [symbols],
-  );
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
@@ -60,12 +76,100 @@ export function WatchlistScreen({
     [add],
   );
 
+  const onSwitch = (id: number) => {
+    setNotice(null);
+    switchList(id).catch(() => setNotice('Could not open that list'));
+  };
+
+  const onCreate = async () => {
+    const error = await createList(newName);
+    setNotice(error);
+    if (!error) {
+      setNewName('');
+      setCreating(false);
+    }
+  };
+
+  const onDelete = () => {
+    if (activeListId === null) return;
+    Alert.alert(
+      `Delete "${activeName}"?`,
+      'Its symbols will be removed. This cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            deleteList(activeListId).catch(() => setNotice('Could not delete the list'));
+          },
+        },
+      ],
+    );
+  };
+
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <View style={styles.header}>
         <Text style={styles.title}>PulseWatch</Text>
         <Text style={styles.simulated}>SIMULATED</Text>
       </View>
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.chipsScroll}
+        contentContainerStyle={styles.chips}
+        keyboardShouldPersistTaps="handled"
+      >
+        {lists.map((l) => {
+          const selected = l.id === activeListId;
+          return (
+            <Pressable
+              key={l.id}
+              onPress={() => onSwitch(l.id)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
+              style={[styles.chip, selected && styles.chipActive]}
+            >
+              <Text style={[styles.chipText, selected && styles.chipTextActive]}>{l.name}</Text>
+            </Pressable>
+          );
+        })}
+        <Pressable
+          onPress={() => {
+            setCreating((c) => !c);
+            setNotice(null);
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="New watchlist"
+          style={styles.chip}
+        >
+          <Text style={styles.chipText}>+ New</Text>
+        </Pressable>
+      </ScrollView>
+
+      {creating ? (
+        <View style={styles.createRow}>
+          <TextInput
+            value={newName}
+            onChangeText={(t) => {
+              setNewName(t);
+              setNotice(null);
+            }}
+            onSubmitEditing={onCreate}
+            placeholder="Watchlist name"
+            placeholderTextColor="#888"
+            maxLength={24}
+            returnKeyType="done"
+            style={styles.createInput}
+            accessibilityLabel="New watchlist name"
+          />
+          <Pressable onPress={onCreate} accessibilityRole="button" style={styles.createButton}>
+            <Text style={styles.addText}>Create</Text>
+          </Pressable>
+        </View>
+      ) : null}
 
       <View style={styles.searchBox}>
         <TextInput
@@ -114,7 +218,7 @@ export function WatchlistScreen({
           onRefresh={onRefresh}
           ListEmptyComponent={
             <EmptyState
-              message="Your watchlist is empty."
+              message="This watchlist is empty."
               actionLabel="Search stocks"
               onAction={() => searchRef.current?.focus()}
             />
@@ -134,6 +238,14 @@ export function WatchlistScreen({
           )}
         />
       )}
+
+      {lists.length > 1 && !searching ? (
+        <View style={styles.listActions}>
+          <Pressable onPress={onDelete} accessibilityRole="button" style={styles.deleteList}>
+            <Text style={styles.deleteListText}>Delete &quot;{activeName}&quot;</Text>
+          </Pressable>
+        </View>
+      ) : null}
 
       {pendingUndo ? (
         <View style={styles.snackbar} accessibilityLiveRegion="polite">
@@ -163,7 +275,7 @@ function SearchRow({
         <Text style={styles.name}>{instrument.name}</Text>
       </View>
       {watched ? (
-        <Text style={styles.added}>In watchlist</Text>
+        <Text style={styles.added}>In this list</Text>
       ) : (
         <Pressable
           onPress={() => onAdd(instrument.symbol)}
@@ -197,6 +309,39 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: 4,
   },
+  chipsScroll: { flexGrow: 0 },
+  chips: { paddingHorizontal: 16, paddingBottom: 8, alignItems: 'center' },
+  chip: {
+    minHeight: 40,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    borderRadius: 20,
+    backgroundColor: '#ECEFF1',
+    marginRight: 8,
+  },
+  chipActive: { backgroundColor: '#263238' },
+  chipText: { fontWeight: '600', color: '#263238' },
+  chipTextActive: { color: '#FFFFFF' },
+  createRow: { flexDirection: 'row', paddingHorizontal: 16, paddingBottom: 8, alignItems: 'center' },
+  createInput: {
+    flex: 1,
+    minHeight: 44,
+    borderWidth: 1,
+    borderColor: '#CFD8DC',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    fontSize: 15,
+    color: '#111',
+  },
+  createButton: {
+    minHeight: 44,
+    minWidth: 72,
+    marginLeft: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: 8,
+    backgroundColor: '#E0F2F1',
+  },
   searchBox: { paddingHorizontal: 16, paddingBottom: 8 },
   input: {
     minHeight: 48,
@@ -209,6 +354,9 @@ const styles = StyleSheet.create({
   },
   notice: { color: '#C62828', paddingHorizontal: 16, paddingBottom: 8 },
   empty: { textAlign: 'center', color: '#666', marginTop: 48, paddingHorizontal: 16 },
+  listActions: { alignItems: 'center', paddingVertical: 4 },
+  deleteList: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 12 },
+  deleteListText: { color: '#C62828', fontWeight: '600' },
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',

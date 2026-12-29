@@ -1,6 +1,8 @@
 export const TABLES = [
   'instruments',
   'watchlist',
+  'watchlists',
+  'watchlist_items',
   'account',
   'holdings',
   'trades',
@@ -16,6 +18,13 @@ CREATE TABLE IF NOT EXISTS instruments (
 );
 CREATE TABLE IF NOT EXISTS watchlist (
   symbol TEXT PRIMARY KEY, position INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS watchlists (
+  list_id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, position INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS watchlist_items (
+  list_id INTEGER NOT NULL, symbol TEXT NOT NULL, position INTEGER NOT NULL,
+  PRIMARY KEY (list_id, symbol)
 );
 CREATE TABLE IF NOT EXISTS account (
   id INTEGER PRIMARY KEY CHECK (id = 1), cash_paise INTEGER NOT NULL

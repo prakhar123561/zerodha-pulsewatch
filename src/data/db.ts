@@ -20,17 +20,36 @@ async function openAndSeed(): Promise<SQLite.SQLiteDatabase> {
   const db = await SQLite.openDatabaseAsync('pulsewatch.db');
   await db.execAsync(SCHEMA_SQL);
   await db.runAsync('INSERT OR IGNORE INTO account (id, cash_paise) VALUES (1, ?)', [STARTING_CASH_PAISE]);
-
-  const seeded = await db.getFirstAsync<{ value: string }>("SELECT value FROM meta WHERE key = 'seeded'");
-  if (!seeded) {
-    await db.withTransactionAsync(async () => {
-      for (const [position, symbol] of DEFAULT_WATCHLIST.entries()) {
-        await db.runAsync('INSERT INTO watchlist (symbol, position) VALUES (?, ?)', [symbol, position]);
-      }
-      await db.runAsync("INSERT INTO meta (key, value) VALUES ('seeded', '1')");
-    });
-  }
+  await migrateToMultipleWatchlists(db);
   return db;
+}
+
+// Moves the single watchlist into the multi-list tables. Runs once.
+// Existing users keep their symbols. New installs start with the default list.
+async function migrateToMultipleWatchlists(db: SQLite.SQLiteDatabase): Promise<void> {
+  const done = await db.getFirstAsync("SELECT value FROM meta WHERE key = 'lists_v2'");
+  if (done) return;
+
+  await db.withTransactionAsync(async () => {
+    // 'seeded' was written by the Week 1 build, so its presence means an existing user.
+    const hadSingleList = (await db.getFirstAsync("SELECT value FROM meta WHERE key = 'seeded'")) !== null;
+    const symbols = hadSingleList
+      ? (await db.getAllAsync<{ symbol: string }>('SELECT symbol FROM watchlist ORDER BY position')).map(
+          (r) => r.symbol,
+        )
+      : DEFAULT_WATCHLIST;
+
+    const r = await db.runAsync("INSERT INTO watchlists (name, position) VALUES ('Watchlist', 0)");
+    const listId = r.lastInsertRowId;
+    for (const [position, symbol] of symbols.entries()) {
+      await db.runAsync('INSERT INTO watchlist_items (list_id, symbol, position) VALUES (?, ?, ?)', [
+        listId,
+        symbol,
+        position,
+      ]);
+    }
+    await db.runAsync("INSERT INTO meta (key, value) VALUES ('lists_v2', '1')");
+  });
 }
 
 // Used by the "Reset app data" flow (AC-6.4). Drops every table and rebuilds them.

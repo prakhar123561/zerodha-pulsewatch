@@ -8,7 +8,7 @@ import type { WatchlistStackParams } from '../navigation/WatchlistStack';
 import { INSTRUMENTS } from '../data/instruments';
 import { formatSignedPaise, formatSignedPct, spokenQuote } from '../domain/format';
 import { formatINR } from '../domain/money';
-import { appendTick, getSeries, isUpRange, type Range } from '../domain/series';
+import { appendTick, getSeries, isUpRange, pointTimeLabel, type Range } from '../domain/series';
 import { useMarket } from '../state/marketStore';
 import { usePortfolio } from '../state/portfolioStore';
 
@@ -104,7 +104,12 @@ export function DetailScreen({ route }: NativeStackScreenProps<WatchlistStackPar
         style={styles.chart}
         accessibilityLabel={`${symbol} ${range} chart, ${points.length} points, last price ${formatINR(quote.ltpPaise)}`}
       >
-        <LineChart points={points} color={chartColor} height={220} />
+        <LineChart
+          points={points}
+          color={chartColor}
+          height={220}
+          readout={(i) => `${formatINR(points[i])} · ${pointTimeLabel(range, i, points.length, Date.now())}`}
+        />
       </View>
 
       <View style={styles.stats}>

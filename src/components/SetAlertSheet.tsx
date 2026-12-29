@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { validateAlert, type Condition } from '../domain/alerts';
 import { formatINR, parseRupees } from '../domain/money';
@@ -17,16 +17,6 @@ export function SetAlertSheet({ symbol, visible, onClose }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-
-  // Start fresh each time the sheet opens.
-  useEffect(() => {
-    if (visible) {
-      setCondition('ABOVE');
-      setText('');
-      setError(null);
-      setSaved(null);
-    }
-  }, [visible]);
 
   const target = parseRupees(text);
 
