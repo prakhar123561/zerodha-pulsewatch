@@ -78,6 +78,7 @@ export function WatchlistScreen({
 
   const onSwitch = (id: number) => {
     setNotice(null);
+    setQuery(''); // leave search mode when switching lists
     switchList(id).catch(() => setNotice('Could not open that list'));
   };
 

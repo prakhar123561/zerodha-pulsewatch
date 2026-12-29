@@ -39,8 +39,11 @@ async function migrateToMultipleWatchlists(db: SQLite.SQLiteDatabase): Promise<v
         )
       : DEFAULT_WATCHLIST;
 
-    const r = await db.runAsync("INSERT INTO watchlists (name, position) VALUES ('Watchlist', 0)");
-    const listId = r.lastInsertRowId;
+        await db.runAsync("INSERT INTO watchlists (name, position) VALUES ('Watchlist', 0)");
+    const row = await db.getFirstAsync<{ list_id: number }>(
+      "SELECT list_id FROM watchlists WHERE name = 'Watchlist'",
+    );
+    const listId = row!.list_id;
     for (const [position, symbol] of symbols.entries()) {
       await db.runAsync('INSERT INTO watchlist_items (list_id, symbol, position) VALUES (?, ?, ?)', [
         listId,

@@ -67,11 +67,17 @@ export const useWatchlist = create<WatchlistState>((set, get) => ({
 
     await finalizePending();
     const db = await getDb();
-    const r = await db.runAsync('INSERT INTO watchlists (name, position) VALUES (?, ?)', [
+        await db.runAsync('INSERT INTO watchlists (name, position) VALUES (?, ?)', [
       result.name,
       lists.length,
     ]);
-    const id = r.lastInsertRowId;
+    // Read the ID back by name instead of trusting lastInsertRowId.
+    const row = await db.getFirstAsync<{ list_id: number }>(
+      'SELECT list_id FROM watchlists WHERE name = ?',
+      [result.name],
+    );
+    if (!row) return 'Could not create the list';
+    const id = row.list_id;
     set({ lists: [...get().lists, { id, name: result.name }], activeListId: id, symbols: [] });
     return null;
   },
