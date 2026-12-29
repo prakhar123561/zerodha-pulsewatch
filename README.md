@@ -90,6 +90,15 @@ npx jest
 
 The tests cover P1–P10 and the validation and valuation rules. The UI was tested by hand on an Android phone using the checks in the Week 1 plan.
 
+## What's new in v1.1.0
+
+- **Chart scrubbing:** drag sideways across any chart to see the price and time at that point.
+- **Multiple watchlists:** create up to 10 named lists and switch between them. Your existing watchlist is kept.
+
+## Tests
+
+`npx jest` runs 32 tests in 6 suites. They cover P1–P10, validation, valuation, scrubbing, and watchlist names.
+
 ## Known limitations
 
 - **Prices are simulated.** The starting prices in `src/data/instruments.json` are development values, not live quotes. They should not be treated as real market data.
